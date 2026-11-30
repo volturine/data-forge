@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import unquote, urlparse
 
-IMAGE = 'postgres:18-alpine'
+IMAGE = 'postgres:19-alpine'
 LABEL = 'data-forge.dev-postgres=1'
 STARTUP_TIMEOUT_SECONDS = 30.0
 LOCAL_HOSTS = {'localhost', '127.0.0.1', '::1'}
@@ -139,6 +139,31 @@ def container_mounts(
     return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
 
+def container_image(
+    cfg: DevPostgres,
+    run: Callable[..., subprocess.CompletedProcess[str]] = run_command,
+) -> str | None:
+    result = run(['docker', 'container', 'inspect', '-f', '{{.Config.Image}}', cfg.container], check=False)
+    if result.returncode != 0:
+        return None
+    image = result.stdout.strip()
+    return image or None
+
+
+def incompatible_local_container(
+    cfg: DevPostgres,
+    run: Callable[..., subprocess.CompletedProcess[str]] = run_command,
+) -> bool:
+    if not container_exists(cfg, run):
+        return False
+    if '/var/lib/postgresql/data' in container_mounts(cfg, run):
+        return True
+    image = container_image(cfg, run)
+    if image is None:
+        return False
+    return image != IMAGE and not image.endswith(f'/{IMAGE}')
+
+
 
 def create_container(
     cfg: DevPostgres,
@@ -235,18 +260,23 @@ def ensure_local_postgres(
     cfg = parse_database_url(database_url)
     if not is_local_host(cfg.host):
         return
-    if probe(database_url, timeout=1.0):
-        return
+    reachable = probe(database_url, timeout=1.0)
     if not docker_available(run):
+        if reachable:
+            return
         raise RuntimeError(
             f'PostgreSQL is not reachable at {cfg.host}:{cfg.port} and Docker is unavailable. '
             'Start PostgreSQL or start the Docker daemon and rerun just dev.'
         )
 
-    if container_exists(cfg, run) and '/var/lib/postgresql/data' in container_mounts(cfg, run):
+    if incompatible_local_container(cfg, run):
         print(f'Recreating stale local PostgreSQL container {cfg.container}...', file=sys.stderr)
         remove_container(cfg, run)
         remove_volume(cfg, run)
+        reachable = False
+
+    if reachable:
+        return
 
     if container_exists(cfg, run):
         if not container_running(cfg, run):

@@ -417,7 +417,7 @@ class PostgresContainer:
     user: str = 'dataforge'
     password: str = 'dataforge'
     database: str = 'dataforge'
-    image: str = 'postgres:18-alpine'
+    image: str = 'postgres:19-alpine'
     name: str = field(default_factory=lambda: f'df-pg-{uuid.uuid4().hex[:10]}')
     label: str = 'data-forge.test-postgres=1'
     volume_name: str = field(default_factory=lambda: f'df-pg-data-{uuid.uuid4().hex[:10]}')
