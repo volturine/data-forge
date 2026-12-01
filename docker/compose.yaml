@@ -13,7 +13,7 @@ x-logging: &logging
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     cpu_shares: 2048
     environment:
       POSTGRES_DB: ${DF_POSTGRES_DB}

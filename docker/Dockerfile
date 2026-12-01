@@ -4,13 +4,16 @@
 ARG BUN_VERSION=1.3.11
 ARG PYTHON_VERSION=3.14.6
 ARG UV_VERSION=0.9.5
-FROM oven/bun:${BUN_VERSION} AS bun-runtime
+FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION} AS bun-runtime
+FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:${UV_VERSION} AS build-uv-runtime
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-runtime
 
-FROM python:${PYTHON_VERSION}-slim-trixie AS protocol-builder
+# Protocol generation emits architecture-independent Python and TypeScript
+# source files, so run it natively on the builder host instead of under QEMU.
+FROM --platform=$BUILDPLATFORM python:${PYTHON_VERSION}-slim-trixie AS protocol-builder
 WORKDIR /app
 COPY --from=bun-runtime /usr/local/bin/bun /usr/local/bin/bun
-COPY --from=uv-runtime /uv /usr/local/bin/uv
+COPY --from=build-uv-runtime /uv /usr/local/bin/uv
 RUN apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates just && \
     ln -s /usr/local/bin/bun /usr/local/bin/node && \
@@ -65,7 +68,9 @@ ENV PYTHONPATH="/app/packages/worker"
 HEALTHCHECK NONE
 CMD ["python3", "compute_worker_main.py"]
 
-FROM node:26-slim AS frontend-builder
+# Frontend production build emits static HTML/JS/CSS assets only; run it
+# natively on the builder host to avoid QEMU arm64 emulation deadlocks.
+FROM --platform=$BUILDPLATFORM node:26-slim AS frontend-builder
 COPY --from=bun-runtime /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app/packages/frontend
 COPY packages/frontend/package.json packages/frontend/bun.lock* ./

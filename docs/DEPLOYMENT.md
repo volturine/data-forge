@@ -430,13 +430,23 @@ available, and test restores regularly.
 
 ### Docker PostgreSQL
 
+`docker/compose.yaml` and `docker/compose.e2e.yaml` mount `pg-data` at
+`/var/lib/postgresql`. Postgres 18 and newer keep the cluster in
+`/var/lib/postgresql/<major>/docker`, and the official image will not open a
+data directory from another major. Dump with the image that is running now
+before changing the `postgres` tag. `docker compose exec` uses the tag in the
+current file, so it cannot dump the old cluster after that tag has moved.
+`just dev` deletes its `data-forge-dev-postgres-*` volume when that container
+is still on an older image.
+
 ```bash
 docker compose --env-file docker/env/prod.env \
   -p dataforge-prod -f docker/compose.yaml \
   exec -T postgres pg_dump -U dataforge -d dataforge -Fc > dataforge-postgres.dump
 ```
 
-Restore into an empty or disposable database after stopping application roles:
+Stop the stack, remove the `pg-data` volume, and start the new major. Restore
+into that empty database after stopping application roles:
 
 ```bash
 docker compose --env-file docker/env/prod.env \

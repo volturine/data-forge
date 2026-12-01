@@ -69,6 +69,7 @@ jobs:
   publish-images:
     if: github.event_name == 'push' && (github.ref_name == 'dev' || github.ref_name == 'master')
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
@@ -129,6 +130,7 @@ jobs:
     # Same-repo PRs may push dev-* tags; fork PRs never get a push job.
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
