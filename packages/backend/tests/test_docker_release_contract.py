@@ -144,6 +144,33 @@ def test_dockerfile_has_fixed_role_targets() -> None:
     assert 'org.opencontainers.image' in text
 
 
+def test_dockerfile_runs_arch_independent_build_stages_on_buildplatform() -> None:
+    """Protocol codegen and static frontend bundling must not run under QEMU."""
+    text = DOCKERFILE.read_text()
+    assert 'FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION} AS bun-runtime' in text
+    assert 'FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:${UV_VERSION} AS build-uv-runtime' in text
+    assert 'FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-runtime' in text
+    assert 'FROM --platform=$BUILDPLATFORM python:${PYTHON_VERSION}-slim-trixie AS protocol-builder' in text
+    assert 'FROM --platform=$BUILDPLATFORM node:26-slim AS frontend-builder' in text
+    # Target-arch Python builders must keep using the target-platform uv binary.
+    python_builder = text.split('AS python-builder\n', maxsplit=1)[1].split('\nFROM ', maxsplit=1)[0]
+    assert 'COPY --from=uv-runtime /uv /usr/local/bin/uv' in python_builder
+
+
+def test_image_publish_jobs_set_explicit_timeouts() -> None:
+    ci_text = CI_WORKFLOW.read_text()
+    ci_publish_job = ci_text.split('  publish-images:\n', maxsplit=1)[1].split('\n  publish-pr-images:', maxsplit=1)[0]
+    ci_pr_job = ci_text.split('  publish-pr-images:\n', maxsplit=1)[1]
+    for job in (ci_publish_job, ci_pr_job):
+        assert 'timeout-minutes:' in job
+
+    publish_text = PUBLISH_WORKFLOW.read_text()
+    dev_job = publish_text.split('  dev:\n', maxsplit=1)[1].split('\n  publish:\n', maxsplit=1)[0]
+    release_publish_job = publish_text.split('  publish:\n', maxsplit=1)[1].split('\n  release:\n', maxsplit=1)[0]
+    for job in (dev_job, release_publish_job):
+        assert 'timeout-minutes:' in job
+
+
 def test_just_docker_prod_overrides_only_image_tags() -> None:
     text = JUSTFILE.read_text()
     assert 'docker-prod:' in text
