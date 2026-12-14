@@ -48,14 +48,14 @@ def analysis_pipeline_to_execution_payload(pipeline: analysis_pb2.AnalysisPipeli
             # The protobuf JSON mapping renders int64 fields as strings.
             if "build_timeout_warning_ms" in output:
                 output["build_timeout_warning_ms"] = int(output["build_timeout_warning_ms"])
-            for field, enum_name in (
+            for field_name, enum_name in (
                 ("format", "ExportFormat"),
                 ("datasource_type", "DataSourceType"),
                 ("build_mode", "BuildMode"),
             ):
-                number = output.get(field)
+                number = output.get(field_name)
                 if isinstance(number, int):
-                    output[field] = domain_token(enum_name, number)
+                    output[field_name] = domain_token(enum_name, number)
             notification = output.get("notification")
             if isinstance(notification, dict) and isinstance(notification.get("method"), int):
                 notification["method"] = domain_token("NotificationMethod", notification["method"])
