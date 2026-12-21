@@ -312,7 +312,7 @@ def _preflight_datasource_for_compute(
 def _tab_output_config(analysis_pipeline: dict, tab_id: str | None) -> dict:
     """Output config of the requested tab, falling back to the first tab."""
     tabs = analysis_pipeline.get("tabs", [])
-    selected = next((tab for tab in tabs if tab_id and tab.get("id") == tab_id), tabs[0] if tabs else {})
+    selected: dict = next((tab for tab in tabs if tab_id and tab.get("id") == tab_id), tabs[0] if tabs else {})
     return selected.get("output", {})
 
 
